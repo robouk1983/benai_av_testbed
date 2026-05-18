@@ -1,0 +1,34 @@
+# =====================================================================
+# BAM VOICE TESTBED SYSTEM GITIGNORE
+# =====================================================================
+
+# 1. SECURITY CRITICAL (Never upload keys or credentials)
+.env
+
+# 2. VIRTUAL ENVIRONMENTS (Python dependency folders)
+bam_laptop_poc/
+venv/
+ENV/
+env/
+
+# 3. LARGE BINARY MODEL WEIGHTS (Never upload heavy AI layers to GitHub)
+*.onnx
+*.bin
+
+# 4. TEMPORARY AUDIO BUFFERS (Ignore locally generated test recordings)
+*.wav
+laptop_input_buffer.wav
+hybrid_input_buffer.wav
+dual_input_buffer.wav
+gui_input_buffer.wav
+
+# 5. PYTHON RUNTIME OVERHEAD (Compiled bytecode cache folders)
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# 6. OPERATING SYSTEM TRASH (Hidden desktop configuration files)
+.DS_Store
+Thumbs.db
+.vscode/
