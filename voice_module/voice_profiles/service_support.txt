@@ -1,0 +1,1 @@
+Testing a voice file drop in Discord for the new voice file transcribe for the new pattern that we just made.

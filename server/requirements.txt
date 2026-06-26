@@ -1,0 +1,7 @@
+gpt-sovits-python
+soundfile
+fastapi
+pydantic
+uvicorn
+torch>=2.6.0
+torchaudio>=2.6.0

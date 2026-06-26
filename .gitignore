@@ -10,6 +10,7 @@ bam_laptop_poc/
 venv/
 ENV/
 env/
+/weights/
 
 # 3. LARGE BINARY MODEL WEIGHTS (Never upload heavy AI layers to GitHub)
 *.onnx
@@ -32,3 +33,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# allow voice profile samples
+!voice_module/voice_profiles/*.wav

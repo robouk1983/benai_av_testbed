@@ -1,9 +1,11 @@
+from email.mime import text
 import os
 import re
 import json
 import queue
 import sys
 import threading
+from colorlog import root
 import requests
 import numpy as np
 import sounddevice as sd
@@ -13,12 +15,15 @@ import torch
 from kokoro_onnx import Kokoro
 import tkinter as tk
 from tkinter import ttk, scrolledtext
+from voice_module.tts_client import BAMVoiceModule
 
 # Load the environment variables from your local .env file securely
 from dotenv import load_dotenv
 load_dotenv()
 
 # Extract configurations dynamically out of the environment state
+VOICE_ENDPOINT_URL = os.getenv("VOICE_ENDPOINT_URL", "https://your-serverless-gpu-endpoint.modal.run")
+ENABLE_CLOUD_VOICE = os.getenv("ENABLE_CLOUD_VOICE", "true").lower() == "true"
 LLM_MODE = os.getenv("LLM_MODE", "OPENROUTER")
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "qwen/qwen-2.5-7b-instruct")
 LOCAL_OLLAMA_MODEL = os.getenv("LOCAL_OLLAMA_MODEL", "qwen2.5:3b-instruct")
@@ -46,6 +51,7 @@ class VoiceWorkerThread(threading.Thread):
         self.running = True
         self.asr_model = None
         self.tts_model = None
+        self.cloud_voice = BAMVoiceModule(VOICE_ENDPOINT_URL) if ENABLE_CLOUD_VOICE else None
 
     def run(self):
         # Initialize models on a background thread so the desktop UI window stays responsive
@@ -148,6 +154,20 @@ class VoiceWorkerThread(threading.Thread):
         except requests.exceptions.ConnectionError:
             gui_queue.put({"type": "agent_token", "content": f"\n[Ollama Error]: Could not connect to local host. Ensure Ollama is running at {OLLAMA_HOST}."})
 
+    def _get_tts(self, text, pattern="service_support"):
+        if self.cloud_voice:
+            try:
+                self.cloud_voice.generate_and_play(text, pattern)
+                return True
+            except Exception as e:
+                print(f"[Voice Fallback] Cloud error: {e}. Using local Kokoro.")
+        
+        # Local fallback
+        audio_samples, sample_rate = self.tts_model.create(text, voice="af_bella", speed=1.0)
+        sd.play(audio_samples, sample_rate)
+        sd.wait()
+        return True
+
     def orchestrate_audio_playback_loop(self, response_stream, mode):
         gui_queue.put({"type": "clear_agent"})
         working_text_buffer = ""
@@ -178,18 +198,14 @@ class VoiceWorkerThread(threading.Thread):
                         
                         if chunk_ready_for_tts:
                             current_status = f"IDLE / LISTENING ({LLM_MODE} MODE)"
-                            self.update_status("LOCAL TTS SPEAKING", "#f43f5e")
-                            audio_samples, sample_rate = self.tts_model.create(chunk_ready_for_tts, voice="af_bella", speed=1.0)
-                            sd.play(audio_samples, sample_rate)
-                            sd.wait()
+                            self.update_status("TTS SPEAKING", "#f43f5e")
+                            self._get_tts(chunk_ready_for_tts)
                             self.update_status(current_status, "#22c55e")
                 except Exception: continue
                         
         if working_text_buffer.strip() and self.running:
-            self.update_status("LOCAL TTS SPEAKING", "#f43f5e")
-            audio_samples, sample_rate = self.tts_model.create(working_text_buffer.strip(), voice="af_bella", speed=1.0)
-            sd.play(audio_samples, sample_rate)
-            sd.wait()
+            self.update_status("TTS SPEAKING", "#f43f5e")
+            self._get_tts(working_text_buffer.strip())
 
 # =====================================================================
 # 3. INTERFACE COMPONENT LAYER (GUI NATIVE CONTAINER)
@@ -220,6 +236,15 @@ class VoiceAppGUI:
         self.agent_display = scrolledtext.ScrolledText(root, height=10, bg="#1e293b", fg="#cbd5e1", font=("Arial", 10), bd=0, padx=10, pady=10)
         self.agent_display.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
         
+        # TTS direct test panel
+        tk.Label(root, text="DIRECT TTS TEST:", font=("Arial", 9, "bold"), bg="#0f172a", fg="#38bdf8").pack(anchor=tk.W, padx=15, pady=(10,0))
+        tts_frame = tk.Frame(root, bg="#0f172a")
+        tts_frame.pack(fill=tk.X, padx=15, pady=5)
+        self.tts_test_entry = tk.Entry(tts_frame, bg="#1e293b", fg="#f8fafc", font=("Courier", 10), insertbackground="#f8fafc")
+        self.tts_test_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8))
+        self.tts_test_entry.insert(0, "Type text to test synthesis here")
+        tk.Button(tts_frame, text="Test TTS", command=self._fire_tts_test, bg="#0284c7", fg="#ffffff", font=("Arial", 9, "bold"), relief=tk.FLAT, padx=10).pack(side=tk.RIGHT)
+
         self.worker = VoiceWorkerThread()
         self.worker.start()
         self.update_gui_loop()
@@ -258,6 +283,16 @@ class VoiceAppGUI:
         else: self.vu_canvas.itemconfig(self.vu_bar, fill="#22c55e")
         self.root.after(15, self.update_vu_loop)
 
+    def _fire_tts_test(self):
+        text = self.tts_test_entry.get().strip()
+        if not text or text == "Type text to test synthesis here":
+            return
+        def _run():
+            self.worker.update_status("TTS TEST SPEAKING", "#f43f5e")
+            self.worker._get_tts(text)
+            self.worker.update_status("TTS TEST DONE", "#22c55e")
+        threading.Thread(target=_run, daemon=True).start()
+        
     def close_app(self):
         self.worker.running = False
         sd.stop()
