@@ -23,7 +23,7 @@ image = (
         "matplotlib"
 ) 
     .run_commands("python3 -c \"import nltk; nltk.download('averaged_perceptron_tagger_eng')\"")
-    
+
     .add_local_dir(".", remote_path="/root", copy=True)
     .add_local_dir("./voice_module/voice_profiles", remote_path="/voice_module/voice_profiles", copy=True)
     .run_commands("python /root/patch_langsegment.py")
@@ -34,8 +34,8 @@ app = modal.App("av-testbed-synth-2", image=image)
 @app.function(
     gpu="T4",
     volumes={"/weights": volume},
-    min_containers=1,
-    scaledown_window=300,
+    min_containers=0,
+    scaledown_window=60,
 )
 
 @modal.asgi_app()
