@@ -11,12 +11,14 @@ class BAMVoiceModule:
             api_url = os.getenv('VOICE_ENDPOINT_URL', '')
         self.api_url = f"{api_url}/synthesize"
 
-    def generate_and_play(self, text: str, pattern: str):
+    def generate_and_play(self, text: str, pattern: str, output_path: str):
         payload = {"text": text, "pattern": pattern}
         print(f"[Voice Module] Dispatching payload using pattern: {pattern}...")
         try:
             response = requests.post(self.api_url, json=payload, timeout=60)
             response.raise_for_status()
+            with open(output_path, "wb") as f:
+                f.write(response.content)
             self._play_audio(BytesIO(response.content))
         except requests.exceptions.RequestException as exc:
             print(f"[Voice Error] Cloud synthesis failed: {exc}")
@@ -39,6 +41,6 @@ class BAMVoiceModule:
 
 if __name__ == "__main__":
     voice = BAMVoiceModule()
-    voice.generate_and_play("Perimeter check complete.", "military")
-    voice.generate_and_play("Alright, I've updated the database.", "buddy_buddy")
+    voice.generate_and_play("Perimeter check complete.", "military", "output1.wav")
+    voice.generate_and_play("Alright, I've updated the database.", "buddy_buddy", "output2.wav")
     voice.close()

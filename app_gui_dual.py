@@ -51,7 +51,11 @@ class VoiceWorkerThread(threading.Thread):
         self.running = True
         self.asr_model = None
         self.tts_model = None
+        self.current_profile = "service_support"
         self.cloud_voice = BAMVoiceModule(VOICE_ENDPOINT_URL) if ENABLE_CLOUD_VOICE else None
+
+    def set_profile(self, profile):
+        self.current_profile = profile
 
     def run(self):
         # Initialize models on a background thread so the desktop UI window stays responsive
@@ -154,10 +158,11 @@ class VoiceWorkerThread(threading.Thread):
         except requests.exceptions.ConnectionError:
             gui_queue.put({"type": "agent_token", "content": f"\n[Ollama Error]: Could not connect to local host. Ensure Ollama is running at {OLLAMA_HOST}."})
 
-    def _get_tts(self, text, pattern="service_support"):
+    def _get_tts(self, text):
+        pattern = self.current_profile
         if self.cloud_voice:
             try:
-                self.cloud_voice.generate_and_play(text, pattern)
+                self.cloud_voice.generate_and_play(text, pattern, "tts_output.wav")
                 return True
             except Exception as e:
                 print(f"[Voice Fallback] Cloud error: {e}. Using local Kokoro.")
