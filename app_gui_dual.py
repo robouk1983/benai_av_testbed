@@ -241,6 +241,13 @@ class VoiceAppGUI:
         self.agent_display = scrolledtext.ScrolledText(root, height=10, bg="#1e293b", fg="#cbd5e1", font=("Arial", 10), bd=0, padx=10, pady=10)
         self.agent_display.pack(fill=tk.BOTH, expand=True, padx=15, pady=5)
         
+        # Profile selector
+        tk.Label(root, text="VOICE PROFILE:", font=("Arial", 9, "bold"), bg="#0f172a", fg="#38bdf8").pack(anchor=tk.W, padx=15, pady=(10,0))
+        self.profile_combo = ttk.Combobox(root, values=["service_support", "buddy_buddy", "military"], state="readonly")
+        self.profile_combo.set("service_support")
+        self.profile_combo.pack(fill=tk.X, padx=15, pady=5)
+        self.profile_combo.bind("<<ComboboxSelected>>", self._on_profile_change)
+
         # TTS direct test panel
         tk.Label(root, text="DIRECT TTS TEST:", font=("Arial", 9, "bold"), bg="#0f172a", fg="#38bdf8").pack(anchor=tk.W, padx=15, pady=(10,0))
         tts_frame = tk.Frame(root, bg="#0f172a")
@@ -288,6 +295,10 @@ class VoiceAppGUI:
         else: self.vu_canvas.itemconfig(self.vu_bar, fill="#22c55e")
         self.root.after(15, self.update_vu_loop)
 
+    def _on_profile_change(self, event):
+        selected = self.profile_combo.get()
+        self.worker.set_profile(selected)
+        
     def _fire_tts_test(self):
         text = self.tts_test_entry.get().strip()
         if not text or text == "Type text to test synthesis here":

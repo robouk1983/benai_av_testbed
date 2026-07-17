@@ -21,11 +21,11 @@ app = FastAPI()
 sovits_configs = {
     "default": {
         "device": "cuda",
-        "is_half": True,
+        "is_half": False,
         "t2s_weights_path": "/weights/s1bert25hz-2kh-longer-epoch=68e-step=50232.ckpt",
         "vits_weights_path": "/weights/s2G488k.pth",
-        "cnhuhbert_base_path": "/weights/chinese-hubert-base",
-        "bert_base_path": "/weights/chinese-roberta-wwm-ext-large"
+        "cnhuhbert_base_path": "/weights/english-hubert-base",
+        "bert_base_path": "/weights/english-bert-base-uncased"
     }
 }
 
@@ -63,6 +63,9 @@ async def synthesize_speech(request: TTSRequest):
         # GPT-SoVITS returns a generator yielding the sample rate and audio array
         generator = tts_pipeline.run(params)
         sr, audio_data = next(generator)
+        print(f"[DEBUG] sr={sr}, audio shape={audio_data.shape}, dtype={audio_data.dtype}, duration={len(audio_data)/sr:.2f}s")
+        wav_io = BytesIO()
+        sf.write(wav_io, audio_data, sr, format='WAV')
 
         # Convert the raw array into a WAV byte stream in memory
         wav_io = BytesIO()
